@@ -1,0 +1,59 @@
+- name: Deploy React blog landing page on NGINX
+  hosts: web
+  become: yes
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Ensure NGINX is running
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create web root directory
+      file:
+        path: /var/www/blog
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Copy React build files to server
+      copy:
+        src: ../frontend/vite-project/dist/
+        dest: /var/www/blog/
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy NGINX site configuration
+      copy:
+        src: nginx.conf
+        dest: /etc/nginx/sites-available/blog
+      notify: Restart nginx
+
+    - name: Enable blog site
+      file:
+        src: /etc/nginx/sites-available/blog
+        dest: /etc/nginx/sites-enabled/blog
+        state: link
+        force: yes
+
+    - name: Remove default NGINX site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+  handlers:
+    - name: Restart nginx
+      service:
+        name: nginx
+        state: restarted
